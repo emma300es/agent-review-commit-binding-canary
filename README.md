@@ -1,6 +1,6 @@
 # Review commit-binding canary — standalone candidate
 
-Version `0.1.0-rc1` is an offline, standard-library-only conformance candidate for
+Version `0.1.0-rc3` is an offline, standard-library-only conformance candidate for
 synthetic review-posting shapes bound to one pinned Pydantic AI workflow source set.
 
 It adds executable controls and deterministic receipts around an already documented
@@ -27,3 +27,8 @@ or show production effectiveness. No maintainer adoption is known.
 
 See `CLAIMS.md`, `FAILURE_HISTORY.md`, `SOURCE_PINS.json`, and
 `THIRD_PARTY_NOTICES.md`.
+
+The release verifier excludes only a real, non-symlink `.git` administrative directory
+at the release root. Nested, linked, or non-directory `.git` paths remain invalid.
+The test harness excludes source-root Git administration only when constructing isolated
+candidate payload copies; it never mutates the real clone's `.git`.

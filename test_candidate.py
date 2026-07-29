@@ -120,6 +120,18 @@ class ReleaseVerifierTests(unittest.TestCase):
                 verify_release.verify(copied)["classification"],
                 "RELEASE_CANDIDATE_VERIFIED",
             )
+        with self.candidate_copy() as copied:
+            git_admin = copied / ".git"
+            (git_admin / "objects").mkdir(parents=True)
+            (git_admin / "refs").mkdir()
+            (git_admin / "config").write_text("[core]\n\trepositoryformatversion = 0\n")
+            (git_admin / "HEAD").write_text("ref: refs/heads/main\n")
+            (git_admin / "objects" / "administrative").write_text("not release content")
+            (git_admin / "config").chmod(0o600)
+            self.assertEqual(
+                verify_release.verify(copied)["classification"],
+                "RELEASE_CANDIDATE_VERIFIED",
+            )
 
     def test_extra_missing_digest_and_rights_drift_rejected(self) -> None:
         mutations = (
@@ -195,6 +207,26 @@ class ReleaseVerifierTests(unittest.TestCase):
             link.symlink_to(root, target_is_directory=True)
             self.assert_rejected(link)
 
+    def test_release_root_git_non_directory_shapes_rejected(self) -> None:
+        with self.candidate_copy() as root:
+            (root / ".git").write_text("gitdir: elsewhere")
+            self.assert_rejected(root)
+        with self.candidate_copy() as root:
+            (root / ".git").symlink_to("fixtures", target_is_directory=True)
+            self.assert_rejected(root)
+        if hasattr(os, "mkfifo"):
+            with self.candidate_copy() as root:
+                os.mkfifo(root / ".git")
+                self.assert_rejected(root)
+
+    def test_nested_git_paths_rejected(self) -> None:
+        with self.candidate_copy() as root:
+            (root / "fixtures" / ".git").mkdir()
+            self.assert_rejected(root)
+        with self.candidate_copy() as root:
+            (root / "fixtures" / ".git").symlink_to("../expected", target_is_directory=True)
+            self.assert_rejected(root)
+
     def assert_rejected(self, root: Path) -> None:
         with self.assertRaises((verify_release.VerificationError, OSError)):
             verify_release.verify(root)
@@ -203,7 +235,18 @@ class ReleaseVerifierTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory(prefix="release-test-", dir=ROOT.parent)
         parent = Path(temporary.name)
         copied = parent / "candidate"
-        shutil.copytree(ROOT, copied, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+
+        def ignore_source_artifacts(
+            directory: str, names: list[str]
+        ) -> set[str]:
+            ignored = set(
+                shutil.ignore_patterns("__pycache__", "*.pyc")(directory, names)
+            )
+            if Path(directory).resolve() == ROOT:
+                ignored.add(".git")
+            return ignored
+
+        shutil.copytree(ROOT, copied, ignore=ignore_source_artifacts)
 
         class Context:
             def __enter__(self) -> Path:

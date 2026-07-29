@@ -11,7 +11,7 @@ import sys
 from pathlib import Path, PurePosixPath
 
 SCHEMA = "review-commit-binding-release-manifest/1"
-VERSION = "0.1.0-rc1"
+VERSION = "0.1.0-rc3"
 SOURCE_COMMIT = "d6a5bbd04bf22780986e0029fc7368cda837983d"
 SOURCE_SET_SHA256 = (
     "90f3b59dcfa8247fc7976385f69d6caff7b101b773e2befcddaa2f10058a9cf7"
@@ -45,7 +45,7 @@ EXPECTED_CLAIMS_SHA256 = (
     "3f8033e6c8e03b09ca9a4a2cb30c929da874252a0dd9126712a448ed68679190"
 )
 EXPECTED_FAILURE_HISTORY_SHA256 = (
-    "a15ca430cdf9137146c44e70c56755d92d5e53c8f7f39d18a944340ffa065e95"
+    "393f0416410d81735b3ff519da2254f157358983595f08daaeae3dc0c60733d9"
 )
 
 
@@ -93,6 +93,15 @@ def validate_relpath(value: object) -> str:
 def verify(root: Path) -> dict[str, object]:
     if root.is_symlink() or not root.is_dir():
         raise VerificationError("release root must be a non-symlink directory")
+    root_git = root / ".git"
+    try:
+        root_git_info = root_git.lstat()
+    except FileNotFoundError:
+        has_root_git = False
+    else:
+        if not stat.S_ISDIR(root_git_info.st_mode):
+            raise VerificationError("release-root .git must be a real directory")
+        has_root_git = True
     manifest_path = root / MANIFEST_NAME
     manifest = exact_json(manifest_path)
     if type(manifest) is not dict or set(manifest) != {
@@ -148,6 +157,10 @@ def verify(root: Path) -> dict[str, object]:
     actual_dirs: set[str] = set()
     for directory, dirnames, filenames in os.walk(root, followlinks=False):
         base = Path(directory)
+        if base == root and has_root_git:
+            if ".git" not in dirnames:
+                raise VerificationError("release-root .git traversal mismatch")
+            dirnames.remove(".git")
         for name in list(dirnames):
             path = base / name
             relative = path.relative_to(root).as_posix()

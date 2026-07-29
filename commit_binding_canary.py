@@ -11,7 +11,7 @@ import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-VERSION = "0.1.0-rc1"
+VERSION = "0.1.0-rc3"
 FIXTURE_SCHEMA = "pydantic-ai-review-static-fixture/1"
 RECEIPT_SCHEMA = "pydantic-ai-review-adapter-receipt/1"
 DEMO_SCHEMA = "pydantic-ai-review-demo/1"
